@@ -4,6 +4,7 @@ import { publicMessage } from "@/lib/errors";
 import CityAutocomplete from "@/components/CityAutocomplete";
 import SearchFilters from "@/components/search-filters";
 import EventResults from "@/components/event-results";
+import { isValidDate, sanitizeSearchQuery, sanitizeString } from "@/lib/input-validation";
 
 type SearchParams = Promise<{
     q?: string;
@@ -57,26 +58,38 @@ export default async function Home({
     const from = fromParam || (toParam ? "" : legacyDate);
     const to = toParam || (fromParam ? "" : legacyDate);
     const category = isEventCategory(categoryParam) ? categoryParam : "";
+    const searchQuery = sanitizeSearchQuery(q);
+    const searchCity = sanitizeString(city, 120);
 
     const parsedRadius = Number(radiusParam);
     const radius = Number.isFinite(parsedRadius)
         ? Math.min(250, Math.max(10, Math.round(parsedRadius)))
         : 25;
 
-    const hasSearch = Boolean(q.trim() || city.trim());
+    const hasSearch = Boolean(searchQuery || searchCity);
     const rangeText = describeRange(from, to);
 
     let events: Awaited<ReturnType<typeof searchEvents>>["events"] = [];
     let hasMore = false;
     let searchError = "";
 
-    if (hasSearch) {
+    if (q.length > 200 || city.length > 120) {
+        searchError = "Search text is too long. Shorten the event or city name and try again.";
+    } else if (
+        (from && !isValidDate(from)) ||
+        (to && !isValidDate(to)) ||
+        (from && to && from > to)
+    ) {
+        searchError = "Check the event date range and try again.";
+    }
+
+    if (hasSearch && !searchError) {
         try {
-            ({ events, hasMore } = await searchEvents(q.trim(), city.trim() || undefined, {
+            ({ events, hasMore } = await searchEvents(searchQuery, searchCity || undefined, {
                 from: from || undefined,
                 to: to || undefined,
                 category: category || undefined,
-                radius: city.trim() ? radius : undefined,
+                radius: searchCity ? radius : undefined,
                 page: 0,
             }));
         } catch (error) {
@@ -166,18 +179,18 @@ export default async function Home({
                     <div>
                         <p className="section-kicker">YOUR PLANS START HERE</p>
                         <h2>
-                            {q.trim()
-                                ? `Results for “${q}”`
-                                : city.trim()
-                                    ? `Events near ${city}`
+                            {searchQuery
+                                ? `Results for “${searchQuery}”`
+                                : searchCity
+                                    ? `Events near ${searchCity}`
                                     : "What moves you?"}
                         </h2>
                     </div>
 
                     <p className="section-note">
-                        {city.trim()
-                            ? `Searching within ${radius} miles of ${city}${rangeText ? ` ${rangeText}` : ""}`
-                            : q.trim()
+                        {searchCity
+                            ? `Searching within ${radius} miles of ${searchCity}${rangeText ? ` ${rangeText}` : ""}`
+                            : searchQuery
                                 ? rangeText
                                     ? `Matching events ${rangeText}`
                                     : "Explore matching events"
@@ -212,7 +225,17 @@ export default async function Home({
                         <div className="empty-icon" aria-hidden="true">!</div>
                         <h3>We couldn’t load events right now</h3>
                         <p>{searchError}</p>
-                        <a className="text-link" href={`/?${new URLSearchParams({ q, city }).toString()}`}>
+                        <a
+                            className="text-link"
+                            href={`/?${new URLSearchParams({
+                                q: searchQuery,
+                                city: searchCity,
+                                from,
+                                to,
+                                category,
+                                radius: String(radius),
+                            }).toString()}`}
+                        >
                             Try again <span aria-hidden="true">→</span>
                         </a>
                     </div>
@@ -223,10 +246,9 @@ export default async function Home({
                         <div className="empty-icon" aria-hidden="true">⌕</div>
                         <h3>No events found just yet</h3>
                         <p>
-                            Try a different artist, team, city, or date range. If this is a
-                            fresh setup, confirm that <code>TICKETMASTER_API_KEY</code> and
-                            <code> NEXT_PUBLIC_MAPBOX_TOKEN</code> are set in
-                            <code> .env.local</code>.
+                            Try a different artist, team, city, or date range. Event search
+                            needs <code>TICKETMASTER_API_KEY</code>. City radius searches
+                            also need a Mapbox token in <code>.env.local</code>.
                         </p>
                         <a className="text-link" href="/">
                             Explore event categories <span aria-hidden="true">→</span>
@@ -246,8 +268,8 @@ export default async function Home({
                         key={`${q}|${city}|${from}|${to}|${category}|${radius}`}
                         initialEvents={events}
                         initialHasMore={hasMore}
-                        query={q.trim()}
-                        city={city.trim()}
+                        query={searchQuery}
+                        city={searchCity}
                         from={from}
                         to={to}
                         category={category}
@@ -258,3 +280,4 @@ export default async function Home({
         </>
     );
 }
+
