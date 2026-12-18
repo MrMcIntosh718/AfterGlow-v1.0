@@ -1,11 +1,8 @@
 import React, { useState } from 'react';
 import { Calendar, Clock, MapPin, Plus, Trash2, CheckSquare, Square, Users, Download, Share2, Sparkles, Link2 } from 'lucide-react';
 import { EventItinerary, ItineraryScheduleItem, CrewMember, ChecklistItem } from '../types';
-<<<<<<< Updated upstream
-import { getPackingSuggestions, TravelMode } from '../data/packingSuggestions';
-=======
+import { getPackingSuggestions, type TravelMode } from '../data/packingSuggestions';
 import { createId, encodeItineraryShare, escapeIcsText, formatIcsDate, parseTimeToMinutes } from '../shared/eventUtils';
->>>>>>> Stashed changes
 
 interface ItineraryViewProps {
   itineraries: EventItinerary[];
@@ -212,6 +209,24 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
   const getDirectionsUrl = (location: string) =>
     `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${location}, ${activePlan.eventCity}`)}`;
 
+  const copyText = async (value: string) => {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value);
+      return;
+    }
+
+    const field = document.createElement('textarea');
+    field.value = value;
+    field.setAttribute('readonly', '');
+    field.style.position = 'fixed';
+    field.style.opacity = '0';
+    document.body.appendChild(field);
+    field.select();
+    const copied = document.execCommand('copy');
+    field.remove();
+    if (!copied) throw new Error('Clipboard unavailable');
+  };
+
   // Share event details and schedule, leaving personal crew and expense data out.
   const handleShareSummary = async () => {
     const scheduleSummary = activePlan.schedule
@@ -220,48 +235,41 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
 
     const text = `AFTERGLOW PLAN — ${activePlan.eventTitle}\n${activePlan.eventDate}\n${activePlan.eventVenue}, ${activePlan.eventCity}\nDirections: ${getDirectionsUrl(activePlan.eventVenue)}\n\nSCHEDULE\n${scheduleSummary}\n\nTicket purchase and final prices are handled by the provider.`;
 
-<<<<<<< Updated upstream
     try {
       if (navigator.share) {
         await navigator.share({ title: `AfterGlow: ${activePlan.eventTitle}`, text });
-      } else if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
+        setCopiedToast('Itinerary shared.');
       } else {
-        const field = document.createElement('textarea');
-        field.value = text;
-        field.setAttribute('readonly', '');
-        field.style.position = 'fixed';
-        field.style.opacity = '0';
-        document.body.appendChild(field);
-        field.select();
-        const copied = document.execCommand('copy');
-        field.remove();
-        if (!copied) throw new Error('Clipboard unavailable');
+        await copyText(text);
+        setCopiedToast('Itinerary summary copied to clipboard.');
       }
-      setCopiedToast(true);
-      setTimeout(() => setCopiedToast(false), 3000);
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') return;
-      setCopiedToast(false);
+      try {
+        await copyText(text);
+        setCopiedToast('Itinerary summary copied to clipboard.');
+      } catch {
+        setCopiedToast('Unable to share this itinerary from this browser.');
+      }
     }
-=======
-    navigator.clipboard?.writeText(text).catch(() => {});
-    setCopiedToast('Itinerary summary copied to clipboard! Ready to paste into group chat.');
     setTimeout(() => setCopiedToast(null), 3000);
   };
 
-  const handleCopyShareLink = () => {
+  const handleCopyShareLink = async () => {
     const token = encodeItineraryShare(activePlan);
     const shareUrl = `${window.location.origin}${window.location.pathname}#plan=${token}`;
-    navigator.clipboard?.writeText(shareUrl).catch(() => {});
-    setCopiedToast('Shareable itinerary link copied! Send it to your crew to import this plan.');
+    try {
+      await copyText(shareUrl);
+      setCopiedToast('Shareable itinerary link copied. Send it to your crew to import this plan.');
+    } catch {
+      setCopiedToast('Unable to copy the itinerary link from this browser.');
+    }
     setTimeout(() => setCopiedToast(null), 3500);
   };
 
   const handleDeletePlan = () => {
     setItineraries((prev) => prev.filter((p) => p.id !== activePlan.id));
     setActivePlanIndex(0);
->>>>>>> Stashed changes
   };
 
   return (
@@ -370,11 +378,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
             {copiedToast && (
               <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs flex items-center gap-2 animate-fade-in">
                 <Sparkles className="w-4 h-4" />
-<<<<<<< Updated upstream
-                <span>Share the plan and venue directions. Crew and expense details stay private.</span>
-=======
                 <span>{copiedToast}</span>
->>>>>>> Stashed changes
               </div>
             )}
 

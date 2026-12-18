@@ -16,7 +16,7 @@
  * Our approach is competitive while maintaining healthy margins.
  */
 
-import type { EventItem, TicketTierOption } from '../../types';
+import type { EventItem, TierName, TicketTierOption } from '../../types';
 
 /** Fee percentage configurations per event type. */
 export const FEE_CONFIGURATIONS = {
@@ -129,7 +129,7 @@ export function calculateEstimatedFees(
  * Supports both verified and estimated pricing modes.
  */
 export function buildTicketTier(
-  tierName: string,
+  tierName: TierName,
   basePrice: number,
   verifiedBase?: boolean,
   category?: string,
@@ -200,7 +200,7 @@ export function isVerifiedPricing(
   hasServiceFee?: boolean,
   hasFacilityFee?: boolean
 ): boolean {
-  return Number.isFinite(basePrice ?? 0) && basePrice > 0 
+  return basePrice !== null && Number.isFinite(basePrice) && basePrice > 0
     && (hasServiceFee === true || !hasServiceFee) // If no flag provided, assume verified if base price exists
     && (hasFacilityFee === true || !hasFacilityFee);
 }
@@ -226,13 +226,14 @@ export function formatFeeBreakdown(fees: ReturnType<typeof calculateEstimatedFee
 export function determineDealScore(
   basePrice: number,
   totalFee: number,
-  category?: string
+  category?: string,
+  tierName?: TierName,
 ): 'Best Value' | 'Lowest Price' | 'VIP Pick' | 'Standard' | 'Selling Fast' {
   const config = getFeeConfiguration(category);
   const totalPrice = basePrice + totalFee;
   
   // VIP tiers automatically get VIP Pick
-  if (['VIP Pit / Lounge', 'Front Row', 'Mezzanine'].includes(tierName)) {
+  if (['VIP Pit / Lounge', 'Front Row', 'Mezzanine'].includes(tierName ?? '')) {
     return 'VIP Pick';
   }
   

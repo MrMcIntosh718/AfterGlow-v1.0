@@ -1,9 +1,5 @@
 import React, { useState } from 'react';
-<<<<<<< Updated upstream
 import { DollarSign, Plus, Trash2, ArrowRight, CheckCircle2, PieChart, Users, Receipt, Gauge } from 'lucide-react';
-=======
-import { Plus, Trash2, ArrowRight, CheckCircle2, Receipt } from 'lucide-react';
->>>>>>> Stashed changes
 import { EventItinerary, ExpenseItem } from '../types';
 import { calculateSettlements, createId } from '../shared/eventUtils';
 
@@ -48,20 +44,17 @@ export const GroupExpensesView: React.FC<GroupExpensesViewProps> = ({
 
   // Calculate totals and settlement balances
   const totalSpent = activePlan.expenses.reduce((sum, item) => sum + item.amount, 0);
-<<<<<<< Updated upstream
   const perPersonSpent = activePlan.crew.length ? totalSpent / activePlan.crew.length : totalSpent;
   const perPersonBudget = activePlan.perPersonBudget || 0;
   const budgetProgress = perPersonBudget > 0 ? Math.min(100, (perPersonSpent / perPersonBudget) * 100) : 0;
+  const settlements = calculateSettlements(activePlan.crew, activePlan.expenses);
 
   const updatePerPersonBudget = (value: string) => {
     const parsed = Number.parseFloat(value);
-    setItineraries((prev) => prev.map((plan, idx) => idx === activePlanIdx
+    setItineraries((prev) => prev.map((plan, idx) => idx === safePlanIdx
       ? { ...plan, perPersonBudget: Number.isFinite(parsed) && parsed > 0 ? parsed : undefined }
       : plan));
   };
-=======
-  const settlements = calculateSettlements(activePlan.crew, activePlan.expenses);
->>>>>>> Stashed changes
 
   const toggleSplitMember = (memberId: string) => {
     const base = effectiveSplitIds;

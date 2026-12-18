@@ -1,12 +1,12 @@
 import type { EventItem, PlatformListing } from '../../types.ts';
 import { formatEventDate, mapTicketmasterCategory } from '../../shared/ticketmasterMapping.ts';
 import { sanitizeHttpUrl } from '../../shared/eventUtils.ts';
-import { getSampleEventsByCategory } from '../../shared/sampleEvents.ts';
+import { getSampleEventsByCategory } from '../shared/sampleEvents.ts';
 import {
   calculateEstimatedFees,
   buildTicketTier,
   determineDealScore,
-} from '../../shared/eventFees.ts';
+} from '../shared/eventFees.ts';
 import { ProviderError, isTimeoutError } from './errors.ts';
 import { fetchWithRetry } from './retry.ts';
 import type { EventProvider, EventSearchPage, EventSearchParams, LiveSuggestionItem } from './types.ts';

@@ -112,8 +112,8 @@ test('GET /api/ticketmaster/events validates params, forwards category/dates, an
     assert.equal(firstJson.events[0].ticketPlatforms.length, 1);
     assert.equal(firstJson.events[0].ticketPlatforms[0].platformName, 'Ticketmaster');
     assert.ok(capturedUrl.includes('classificationName=Music'));
-    assert.ok(capturedUrl.includes('startDateTime=2026-08-01T00%3A00%3A00Z'));
-    assert.ok(capturedUrl.includes('endDateTime=2026-08-31T23%3A59%3A59Z'));
+    assert.ok(capturedUrl.includes('startDateTime=2026-07-31T00%3A00%3A00Z'));
+    assert.ok(capturedUrl.includes('endDateTime=2026-09-02T00%3A00%3A00Z'));
     assert.equal(upstreamCalls, 1);
 
     const second = await fetch(

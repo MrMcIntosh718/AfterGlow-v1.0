@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Check, ShieldCheck, ExternalLink, Zap, ChevronRight, Sparkles } from 'lucide-react';
 import { EventItem, UserPass } from '../types';
-import { createId } from '../shared/eventUtils';
+import { createId, getMinTicketPrice } from '../shared/eventUtils';
 import confetti from 'canvas-confetti';
 
 interface TicketModalProps {
@@ -96,34 +96,33 @@ export const TicketModal: React.FC<TicketModalProps> = ({
     setPurchaseStep('success');
   };
 
-<<<<<<< Updated upstream
-  if (event.isTicketmasterLive) {
-    const providerUrl = event.ticketPlatforms.find((platform) => platform.platformName === 'Ticketmaster')?.directUrl || 'https://www.ticketmaster.com';
-    const startingPrice = allTiers.length ? Math.min(...allTiers.map((tier) => tier.totalPrice)) : null;
+  const liveProviderUrl = event.ticketPlatforms.find((platform) => platform.platformName === 'Ticketmaster')?.directUrl;
+  const checkoutHref = (event.isTicketmasterLive ? liveProviderUrl : selectedPlatformItem?.platform.directUrl)
+    ? `/api/go?u=${encodeURIComponent((event.isTicketmasterLive ? liveProviderUrl : selectedPlatformItem?.platform.directUrl)!)}`
+    : undefined;
 
+  if (event.isTicketmasterLive) {
+    const startingPrice = getMinTicketPrice(event);
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Ticketmaster checkout">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="live-ticket-title">
         <div className="relative w-full max-w-lg rounded-2xl border border-slate-700 bg-[#0f121d] p-6 text-white shadow-2xl">
           <button onClick={onClose} aria-label="Close" className="absolute right-4 top-4 rounded-full p-2 text-slate-300 hover:bg-slate-800 hover:text-white"><X className="h-5 w-5" /></button>
           <p className="mb-2 text-xs font-bold uppercase tracking-wider text-blue-300">Ticketmaster event</p>
-          <h2 className="pr-10 text-xl font-bold">{event.title}</h2>
-          <p className="mt-2 text-sm text-slate-300">{event.venue}, {event.city} • {event.formattedDate}</p>
+          <h2 id="live-ticket-title" className="pr-10 text-xl font-bold">{event.title}</h2>
+          <p className="mt-2 text-sm text-slate-300">{event.venue}, {event.city} · {event.formattedDate}</p>
           <p className="mt-5 rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm text-slate-300">
-            {startingPrice === null ? 'Check Ticketmaster for current ticket prices and availability.' : `Starting price shown by Ticketmaster: ${startingPrice}. Final fees and availability are confirmed at checkout.`}
+            {startingPrice === null ? 'Check Ticketmaster for current ticket prices and availability.' : `Starting price shown by Ticketmaster: $${startingPrice.toFixed(2)}. Final fees and availability are confirmed at checkout.`}
           </p>
-          <a href={providerUrl} target="_blank" rel="noopener noreferrer" className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white hover:bg-blue-500">
-            Continue to Ticketmaster <ExternalLink className="h-4 w-4" />
-          </a>
-          <p className="mt-3 text-center text-[11px] text-slate-500">Ticket purchase is completed with the ticket provider.</p>
+          {checkoutHref ? (
+            <a href={checkoutHref} target="_blank" rel="noopener noreferrer" className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white hover:bg-blue-500">
+              Continue to Ticketmaster <ExternalLink className="h-4 w-4" />
+            </a>
+          ) : <p className="mt-5 text-sm text-amber-300">Ticketmaster did not provide a checkout link for this event.</p>}
+          <p className="mt-3 text-center text-[11px] text-slate-500">Ticket purchase is completed with Ticketmaster. Afterglow does not issue this ticket.</p>
         </div>
       </div>
     );
   }
-=======
-  const checkoutHref = selectedPlatformItem?.platform.directUrl
-    ? `/api/go?u=${encodeURIComponent(selectedPlatformItem.platform.directUrl)}`
-    : undefined;
->>>>>>> Stashed changes
 
   return (
     <div
@@ -436,11 +435,7 @@ export const TicketModal: React.FC<TicketModalProps> = ({
                   onClick={() => setPurchaseStep('confirm')}
                   className="flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 rounded-xl transition-all"
                 >
-<<<<<<< Updated upstream
-                  <span>Simulate Demo Pass • ${selectedPlatformItem ? selectedPlatformItem.tier!.totalPrice * quantity : 0}</span>
-=======
                   <span>Save Demo Pass • ${selectedPlatformItem ? selectedPlatformItem.tier!.totalPrice * quantity : 0}</span>
->>>>>>> Stashed changes
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
