@@ -1,6 +1,7 @@
-import React from 'react';
-import { X, Calendar, MapPin, Clock, Tag, Star, Music, Users, Ticket, PlusCircle, Check } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { X, Calendar, MapPin, Clock, Star, Music, Ticket, PlusCircle, Check } from 'lucide-react';
 import { EventItem } from '../types';
+import { getMinTicketPrice } from '../shared/eventUtils';
 
 interface EventDetailModalProps {
   event: EventItem;
@@ -19,14 +20,32 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
   onAddToPlanner,
   isInPlanner,
 }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   // Calculate lowest ticket price across platforms
+<<<<<<< Updated upstream
   const allTiers = event.ticketPlatforms.flatMap((p) => p.tiers);
   const minPrice = allTiers.length ? Math.min(...allTiers.map((t) => t.totalPrice)) : null;
+=======
+  const minPrice = getMinTicketPrice(event);
+>>>>>>> Stashed changes
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto bg-black/85 backdrop-blur-md">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto bg-black/85 backdrop-blur-md"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="event-detail-modal-title"
+    >
       <div className="relative w-full max-w-3xl bg-[#0f121d] border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         
         {/* Banner with controls */}
@@ -62,8 +81,13 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
               <Star className="w-3.5 h-3.5 fill-current" />
               <span>{event.rating}</span>
               <span className="text-slate-400 font-normal">({event.reviewsCount} reviews)</span>
+<<<<<<< Updated upstream
             </div>}
             <h2 className="text-xl sm:text-3xl font-extrabold text-white font-display tracking-tight leading-tight">
+=======
+            </div>
+            <h2 id="event-detail-modal-title" className="text-xl sm:text-3xl font-extrabold text-white font-display tracking-tight leading-tight">
+>>>>>>> Stashed changes
               {event.title}
             </h2>
             <p className="text-sm sm:text-base text-rose-300 font-medium mt-0.5">
@@ -166,8 +190,13 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
           <div>
             <p className="text-xs text-slate-400">{event.isTicketmasterLive ? 'Ticketmaster listing:' : 'Sample prices • demo data:'}</p>
             <p className="text-xs font-semibold text-white">
+<<<<<<< Updated upstream
               <span className="text-rose-400 font-display text-xl font-bold">{minPrice === null ? 'Check provider' : `${minPrice}`}</span>
               {event.isTicketmasterLive && minPrice !== null && <span className="text-slate-400 ml-1">starting price; fees at checkout</span>}
+=======
+              <span className="text-rose-400 font-display text-xl font-bold">{minPrice !== null ? `$${minPrice}` : 'TBA'}</span>
+              {minPrice !== null && <span className="text-slate-400 ml-1">all fees included</span>}
+>>>>>>> Stashed changes
             </p>
           </div>
 

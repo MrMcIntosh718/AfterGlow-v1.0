@@ -1,7 +1,11 @@
-import React, { useState } from 'react';
-import { X, Sparkles, Plus, Trash2, Calendar, MapPin, DollarSign, Image as ImageIcon } from 'lucide-react';
-import { EventItem, CategoryType, TicketPlatformName } from '../types';
+import React, { useState, useEffect } from 'react';
+import { X, Sparkles } from 'lucide-react';
+import { EventItem, CategoryType } from '../types';
+import { formatEventDate } from '../shared/ticketmasterMapping';
+import { createId, sanitizeHttpUrl } from '../shared/eventUtils';
 import confetti from 'canvas-confetti';
+
+const DEFAULT_BANNER_URL = 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=1200&q=80';
 
 interface HostEventModalProps {
   isOpen: boolean;
@@ -25,10 +29,19 @@ export const HostEventModal: React.FC<HostEventModalProps> = ({
   const [time, setTime] = useState('10:00 PM - 4:00 AM');
   const [doorsOpen, setDoorsOpen] = useState('9:30 PM');
   const [description, setDescription] = useState('');
-  const [bannerUrl, setBannerUrl] = useState('https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=1200&q=80');
+  const [bannerUrl, setBannerUrl] = useState(DEFAULT_BANNER_URL);
   const [gaPrice, setGaPrice] = useState('35');
   const [vipPrice, setVipPrice] = useState('80');
   const [ageRestriction, setAgeRestriction] = useState('21+');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -36,18 +49,15 @@ export const HostEventModal: React.FC<HostEventModalProps> = ({
     e.preventDefault();
     if (!title.trim() || !venue.trim()) return;
 
-    const gaNum = parseFloat(gaPrice) || 35;
-    const vipNum = parseFloat(vipPrice) || 80;
+    const parsedGa = Number.parseFloat(gaPrice);
+    const parsedVip = Number.parseFloat(vipPrice);
+    const gaNum = Number.isFinite(parsedGa) && parsedGa >= 0 ? parsedGa : 35;
+    const vipNum = Number.isFinite(parsedVip) && parsedVip >= 0 ? parsedVip : 80;
 
-    const formattedDate = new Date(date).toLocaleDateString('en-US', {
-      weekday: 'long',
-      month: 'long',
-      day: 'numeric',
-      year: 'numeric',
-    });
+    const formattedDate = formatEventDate(date);
 
     const newEvent: EventItem = {
-      id: `custom-event-${Date.now()}`,
+      id: createId('custom-event'),
       title: title.trim(),
       category,
       artistOrPerformer: artist.trim() || 'Featured Curators & DJs',
@@ -59,7 +69,7 @@ export const HostEventModal: React.FC<HostEventModalProps> = ({
       formattedDate,
       time,
       doorsOpen,
-      bannerUrl: bannerUrl.trim() || 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=1200&q=80',
+      bannerUrl: sanitizeHttpUrl(bannerUrl, DEFAULT_BANNER_URL),
       description: description.trim() || 'Official AfterGlow community event with top sound system, curated drinks, and exclusive late night atmosphere.',
       lineup: [
         { time: '10:00 PM', act: 'Opening Warmup & Drinks', stage: 'Main Room' },
@@ -106,7 +116,12 @@ export const HostEventModal: React.FC<HostEventModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto bg-black/85 backdrop-blur-md">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto bg-black/85 backdrop-blur-md"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="host-modal-title"
+    >
       <div className="relative w-full max-w-2xl bg-[#0f121d] border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         
         {/* Header */}
@@ -118,7 +133,7 @@ export const HostEventModal: React.FC<HostEventModalProps> = ({
               </div>
             </div>
             <div>
-              <h2 className="text-xl font-bold text-white font-display">
+              <h2 id="host-modal-title" className="text-xl font-bold text-white font-display">
                 Host An Event or After-Party
               </h2>
               <p className="text-xs text-slate-400">

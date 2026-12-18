@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { X, Check, ShieldCheck, ExternalLink, Zap, Info, ChevronRight, Sparkles } from 'lucide-react';
-import { EventItem, PlatformListing, TicketTierOption, UserPass } from '../types';
+import React, { useState, useEffect } from 'react';
+import { X, Check, ShieldCheck, ExternalLink, Zap, ChevronRight, Sparkles } from 'lucide-react';
+import { EventItem, UserPass } from '../types';
+import { createId } from '../shared/eventUtils';
 import confetti from 'canvas-confetti';
 
 interface TicketModalProps {
@@ -21,6 +22,15 @@ export const TicketModal: React.FC<TicketModalProps> = ({
   const [activePlatformIndex, setActivePlatformIndex] = useState<number>(0);
   const [purchaseStep, setPurchaseStep] = useState<'compare' | 'confirm' | 'success'>('compare');
   const [buyerName, setBuyerName] = useState<string>('Alex Hunter');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -61,12 +71,13 @@ export const TicketModal: React.FC<TicketModalProps> = ({
     });
 
     const newPass: UserPass = {
-      id: `pass-${Date.now()}`,
+      id: createId('pass'),
       eventId: event.id,
       eventTitle: event.title,
       venue: event.venue,
       city: event.city,
       date: event.formattedDate,
+      dateISO: event.date,
       time: event.time,
       doorsOpen: event.doorsOpen,
       tier: selectedPlatformItem.tier.tierName,
@@ -85,6 +96,7 @@ export const TicketModal: React.FC<TicketModalProps> = ({
     setPurchaseStep('success');
   };
 
+<<<<<<< Updated upstream
   if (event.isTicketmasterLive) {
     const providerUrl = event.ticketPlatforms.find((platform) => platform.platformName === 'Ticketmaster')?.directUrl || 'https://www.ticketmaster.com';
     const startingPrice = allTiers.length ? Math.min(...allTiers.map((tier) => tier.totalPrice)) : null;
@@ -107,9 +119,19 @@ export const TicketModal: React.FC<TicketModalProps> = ({
       </div>
     );
   }
+=======
+  const checkoutHref = selectedPlatformItem?.platform.directUrl
+    ? `/api/go?u=${encodeURIComponent(selectedPlatformItem.platform.directUrl)}`
+    : undefined;
+>>>>>>> Stashed changes
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto bg-black/80 backdrop-blur-md">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto bg-black/80 backdrop-blur-md"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ticket-modal-title"
+    >
       <div className="relative w-full max-w-4xl bg-[#0f121d] border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         
         {/* Header Banner */}
@@ -137,7 +159,7 @@ export const TicketModal: React.FC<TicketModalProps> = ({
                 Demo purchase simulation
               </span>
             </div>
-            <h2 className="text-lg sm:text-2xl font-bold text-white truncate font-display">
+            <h2 id="ticket-modal-title" className="text-lg sm:text-2xl font-bold text-white truncate font-display">
               {event.title}
             </h2>
           </div>
@@ -389,15 +411,19 @@ export const TicketModal: React.FC<TicketModalProps> = ({
         <div className="p-4 sm:p-5 bg-slate-900/90 border-t border-slate-800 flex items-center justify-between gap-3">
           {purchaseStep === 'compare' && (
             <>
-              <a
-                href={selectedPlatformItem?.platform.directUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition-colors"
-              >
-                <span>Visit {selectedPlatformItem?.platform.platformName}</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+              <div className="flex items-center gap-2">
+                {checkoutHref && (
+                  <a
+                    href={checkoutHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1.5 px-4 py-2.5 text-xs sm:text-sm font-bold bg-gradient-to-r from-rose-500 to-amber-500 hover:brightness-110 active:scale-95 text-white rounded-xl shadow-lg shadow-rose-500/25 transition-all"
+                  >
+                    <span>Buy on {selectedPlatformItem?.platform.platformName}</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+              </div>
 
               <div className="flex items-center gap-2">
                 <button
@@ -408,9 +434,13 @@ export const TicketModal: React.FC<TicketModalProps> = ({
                 </button>
                 <button
                   onClick={() => setPurchaseStep('confirm')}
-                  className="flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-bold bg-gradient-to-r from-rose-500 to-amber-500 hover:brightness-110 active:scale-95 text-white rounded-xl shadow-lg shadow-rose-500/25 transition-all"
+                  className="flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 rounded-xl transition-all"
                 >
+<<<<<<< Updated upstream
                   <span>Simulate Demo Pass • ${selectedPlatformItem ? selectedPlatformItem.tier!.totalPrice * quantity : 0}</span>
+=======
+                  <span>Save Demo Pass • ${selectedPlatformItem ? selectedPlatformItem.tier!.totalPrice * quantity : 0}</span>
+>>>>>>> Stashed changes
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>

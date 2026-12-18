@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
+<<<<<<< Updated upstream
 import { DollarSign, Plus, Trash2, ArrowRight, CheckCircle2, PieChart, Users, Receipt, Gauge } from 'lucide-react';
+=======
+import { Plus, Trash2, ArrowRight, CheckCircle2, Receipt } from 'lucide-react';
+>>>>>>> Stashed changes
 import { EventItinerary, ExpenseItem } from '../types';
+import { calculateSettlements, createId } from '../shared/eventUtils';
 
 interface GroupExpensesViewProps {
   itineraries: EventItinerary[];
@@ -12,13 +17,15 @@ export const GroupExpensesView: React.FC<GroupExpensesViewProps> = ({
   setItineraries,
 }) => {
   const [activePlanIdx, setActivePlanIdx] = useState(0);
-  const activePlan = itineraries[activePlanIdx] || itineraries[0];
+  const safePlanIdx = activePlanIdx < itineraries.length ? activePlanIdx : 0;
+  const activePlan = itineraries[safePlanIdx];
 
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [payerId, setPayerId] = useState('');
   const [category, setCategory] = useState<ExpenseItem['category']>('Tickets');
-  const [splitWithAll, setSplitWithAll] = useState(true);
+  const [selectedSplitIds, setSelectedSplitIds] = useState<string[] | null>(null);
+  const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
 
   if (!activePlan) {
     return (
@@ -29,11 +36,19 @@ export const GroupExpensesView: React.FC<GroupExpensesViewProps> = ({
     );
   }
 
-  // Ensure default payer is first crew member
-  const defaultPayerId = payerId || (activePlan.crew[0]?.id ?? '');
+  // Ensure default payer belongs to the active plan's crew
+  const defaultPayerId = activePlan.crew.some((m) => m.id === payerId)
+    ? payerId
+    : (activePlan.crew[0]?.id ?? '');
+
+  const crewIds = activePlan.crew.map((c) => c.id);
+  const effectiveSplitIds = selectedSplitIds
+    ? selectedSplitIds.filter((id) => crewIds.includes(id))
+    : crewIds;
 
   // Calculate totals and settlement balances
   const totalSpent = activePlan.expenses.reduce((sum, item) => sum + item.amount, 0);
+<<<<<<< Updated upstream
   const perPersonSpent = activePlan.crew.length ? totalSpent / activePlan.crew.length : totalSpent;
   const perPersonBudget = activePlan.perPersonBudget || 0;
   const budgetProgress = perPersonBudget > 0 ? Math.min(100, (perPersonSpent / perPersonBudget) * 100) : 0;
@@ -44,81 +59,37 @@ export const GroupExpensesView: React.FC<GroupExpensesViewProps> = ({
       ? { ...plan, perPersonBudget: Number.isFinite(parsed) && parsed > 0 ? parsed : undefined }
       : plan));
   };
+=======
+  const settlements = calculateSettlements(activePlan.crew, activePlan.expenses);
+>>>>>>> Stashed changes
 
-  // Settlement matrix
-  // balance: positive means they paid more than their share (owed money); negative means they owe money.
-  const balances: { [memberId: string]: number } = {};
-  activePlan.crew.forEach((m) => {
-    balances[m.id] = 0;
-  });
-
-  activePlan.expenses.forEach((expense) => {
-    const splitCount = expense.splitAmongIds.length || activePlan.crew.length;
-    const share = expense.amount / splitCount;
-
-    // The payer gets credited
-    if (balances[expense.payerId] !== undefined) {
-      balances[expense.payerId] += expense.amount;
+  const toggleSplitMember = (memberId: string) => {
+    const base = effectiveSplitIds;
+    if (base.includes(memberId)) {
+      if (base.length <= 1) return; // Require at least one member in the split
+      setSelectedSplitIds(base.filter((id) => id !== memberId));
+    } else {
+      setSelectedSplitIds([...base, memberId]);
     }
-
-    // Each person splitting gets debited
-    const splittingList = expense.splitAmongIds.length > 0 ? expense.splitAmongIds : activePlan.crew.map((c) => c.id);
-    splittingList.forEach((id) => {
-      if (balances[id] !== undefined) {
-        balances[id] -= share;
-      }
-    });
-  });
-
-  // Calculate settlement transactions
-  // Greedily match debtors to creditors
-  const debtors = Object.entries(balances)
-    .filter(([_, bal]) => bal < -0.01)
-    .map(([id, bal]) => ({ id, amount: -bal }));
-
-  const creditors = Object.entries(balances)
-    .filter(([_, bal]) => bal > 0.01)
-    .map(([id, bal]) => ({ id, amount: bal }));
-
-  const settlements: { from: string; to: string; amount: number }[] = [];
-  let dIdx = 0;
-  let cIdx = 0;
-
-  while (dIdx < debtors.length && cIdx < creditors.length) {
-    const debtor = debtors[dIdx];
-    const creditor = creditors[cIdx];
-    const settleAmt = Math.min(debtor.amount, creditor.amount);
-
-    settlements.push({
-      from: activePlan.crew.find((c) => c.id === debtor.id)?.name || 'Crew Member',
-      to: activePlan.crew.find((c) => c.id === creditor.id)?.name || 'Crew Member',
-      amount: settleAmt,
-    });
-
-    debtor.amount -= settleAmt;
-    creditor.amount -= settleAmt;
-
-    if (debtor.amount < 0.01) dIdx++;
-    if (creditor.amount < 0.01) cIdx++;
-  }
+  };
 
   const handleAddExpense = (e: React.FormEvent) => {
     e.preventDefault();
     const numAmt = parseFloat(amount);
-    if (!title.trim() || isNaN(numAmt) || numAmt <= 0) return;
+    if (!title.trim() || isNaN(numAmt) || numAmt <= 0 || effectiveSplitIds.length === 0) return;
 
     const newExpense: ExpenseItem = {
-      id: `exp-${Date.now()}`,
+      id: createId('exp'),
       title: title.trim(),
       amount: numAmt,
       payerId: defaultPayerId,
       category,
-      splitAmongIds: activePlan.crew.map((c) => c.id),
+      splitAmongIds: effectiveSplitIds,
     };
 
     setItineraries((prev) =>
       prev.map((plan, idx) =>
-        idx === activePlanIdx
+        idx === safePlanIdx
           ? { ...plan, expenses: [...plan.expenses, newExpense] }
           : plan
       )
@@ -126,12 +97,13 @@ export const GroupExpensesView: React.FC<GroupExpensesViewProps> = ({
 
     setTitle('');
     setAmount('');
+    setSelectedSplitIds(null);
   };
 
   const handleDeleteExpense = (id: string) => {
     setItineraries((prev) =>
       prev.map((plan, idx) =>
-        idx === activePlanIdx
+        idx === safePlanIdx
           ? { ...plan, expenses: plan.expenses.filter((e) => e.id !== id) }
           : plan
       )
@@ -161,9 +133,14 @@ export const GroupExpensesView: React.FC<GroupExpensesViewProps> = ({
             {itineraries.map((p, i) => (
               <button
                 key={p.id}
-                onClick={() => setActivePlanIdx(i)}
+                onClick={() => {
+                  setActivePlanIdx(i);
+                  setPayerId('');
+                  setSelectedSplitIds(null);
+                  setCopiedNotice(null);
+                }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${
-                  activePlanIdx === i
+                  safePlanIdx === i
                     ? 'bg-rose-500 text-white border-rose-400'
                     : 'bg-slate-900 text-slate-300 border-slate-800'
                 }`}
@@ -285,9 +262,42 @@ export const GroupExpensesView: React.FC<GroupExpensesViewProps> = ({
                 </div>
               </div>
 
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold text-slate-400">Split Among ({effectiveSplitIds.length}/{activePlan.crew.length})</label>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSplitIds(null)}
+                    className="text-[11px] text-rose-400 hover:text-rose-300 font-semibold"
+                  >
+                    Select All
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {activePlan.crew.map((member) => {
+                    const included = effectiveSplitIds.includes(member.id);
+                    return (
+                      <button
+                        key={member.id}
+                        type="button"
+                        onClick={() => toggleSplitMember(member.id)}
+                        aria-pressed={included}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-all ${
+                          included
+                            ? 'bg-rose-500/20 text-rose-200 border-rose-500/50'
+                            : 'bg-slate-800/70 text-slate-400 border-slate-700 hover:text-slate-200'
+                        }`}
+                      >
+                        {member.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="flex items-center justify-between pt-2">
                 <span className="text-xs text-slate-400">
-                  Splitting evenly with all <b>{activePlan.crew.length} crew members</b>
+                  Splitting evenly across <b>{effectiveSplitIds.length} selected</b>
                 </span>
                 <button
                   type="submit"
@@ -390,8 +400,10 @@ export const GroupExpensesView: React.FC<GroupExpensesViewProps> = ({
                       <span className="text-[10px] text-slate-500">Venmo / Zelle / Cash App</span>
                       <button
                         onClick={() => {
-                          navigator.clipboard.writeText(`Hey ${s.from}, you owe ${s.to} $${s.amount.toFixed(2)} for ${activePlan.eventTitle} on AfterGlow!`);
-                          alert(`Copied payment request link for ${s.from}!`);
+                          const msg = `Hey ${s.from}, you owe ${s.to} $${s.amount.toFixed(2)} for ${activePlan.eventTitle} on AfterGlow!`;
+                          navigator.clipboard?.writeText(msg).catch(() => {});
+                          setCopiedNotice(`Copied payment request for ${s.from} ($${s.amount.toFixed(2)})`);
+                          setTimeout(() => setCopiedNotice(null), 3000);
                         }}
                         className="text-[10px] font-semibold text-rose-400 hover:text-rose-300"
                       >
@@ -401,6 +413,11 @@ export const GroupExpensesView: React.FC<GroupExpensesViewProps> = ({
                   </div>
                 ))}
               </div>
+            )}
+            {copiedNotice && (
+              <p className="text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-3 py-2">
+                {copiedNotice}
+              </p>
             )}
           </div>
         </div>

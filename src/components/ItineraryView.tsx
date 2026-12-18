@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
-import { Calendar, Clock, MapPin, Plus, Trash2, CheckSquare, Square, Users, Download, Share2, Sparkles, AlertCircle } from 'lucide-react';
+import { Calendar, Clock, MapPin, Plus, Trash2, CheckSquare, Square, Users, Download, Share2, Sparkles, Link2 } from 'lucide-react';
 import { EventItinerary, ItineraryScheduleItem, CrewMember, ChecklistItem } from '../types';
+<<<<<<< Updated upstream
 import { getPackingSuggestions, TravelMode } from '../data/packingSuggestions';
+=======
+import { createId, encodeItineraryShare, escapeIcsText, formatIcsDate, parseTimeToMinutes } from '../shared/eventUtils';
+>>>>>>> Stashed changes
 
 interface ItineraryViewProps {
   itineraries: EventItinerary[];
@@ -20,13 +24,15 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
     title: '',
     location: '',
     type: 'pre-party' as ItineraryScheduleItem['type'],
+    afterMidnight: false,
   });
   const [showAddSchedule, setShowAddSchedule] = useState(false);
   const [newCrewName, setNewCrewName] = useState('');
   const [newChecklistText, setNewChecklistText] = useState('');
-  const [copiedToast, setCopiedToast] = useState(false);
+  const [copiedToast, setCopiedToast] = useState<string | null>(null);
 
-  const activePlan = itineraries[activePlanIndex] || itineraries[0];
+  const safePlanIndex = activePlanIndex < itineraries.length ? activePlanIndex : 0;
+  const activePlan = itineraries[safePlanIndex];
 
   if (!activePlan) {
     return (
@@ -51,7 +57,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
   // Update helper
   const updateCurrentPlan = (updater: (prev: EventItinerary) => EventItinerary) => {
     setItineraries((prev) =>
-      prev.map((plan, idx) => (idx === activePlanIndex ? updater(plan) : plan))
+      prev.map((plan, idx) => (idx === safePlanIndex ? updater(plan) : plan))
     );
   };
 
@@ -61,16 +67,21 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
     if (!newScheduleItem.title.trim()) return;
 
     const newItem: ItineraryScheduleItem = {
-      id: `sched-${Date.now()}`,
+      id: createId('sched'),
       time: newScheduleItem.time,
       title: newScheduleItem.title,
       type: newScheduleItem.type,
       location: newScheduleItem.location || activePlan.eventVenue,
+      afterMidnight: newScheduleItem.afterMidnight,
     };
 
     updateCurrentPlan((p) => ({
       ...p,
-      schedule: [...p.schedule, newItem].sort((a, b) => a.time.localeCompare(b.time)),
+      schedule: [...p.schedule, newItem].sort(
+        (a, b) =>
+          parseTimeToMinutes(a.time, Boolean(a.afterMidnight)) -
+          parseTimeToMinutes(b.time, Boolean(b.afterMidnight)),
+      ),
     }));
 
     setNewScheduleItem({
@@ -78,6 +89,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
       title: '',
       location: '',
       type: 'afterglow',
+      afterMidnight: false,
     });
     setShowAddSchedule(false);
   };
@@ -104,7 +116,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
     if (!newChecklistText.trim()) return;
 
     const newItem: ChecklistItem = {
-      id: `check-${Date.now()}`,
+      id: createId('check'),
       text: newChecklistText.trim(),
       done: false,
       category: 'essentials',
@@ -144,7 +156,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
     const randomColor = colors[Math.floor(Math.random() * colors.length)];
 
     const newMember: CrewMember = {
-      id: `crew-${Date.now()}`,
+      id: createId('crew'),
       name: newCrewName.trim(),
       avatar: randomColor,
       status: 'maybe',
@@ -166,16 +178,23 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
 
   // Export to .ics calendar file
   const handleExportCalendar = () => {
+    const icsDate = (activePlan.eventDateISO && formatIcsDate(activePlan.eventDateISO))
+      || formatIcsDate(activePlan.eventDate)
+      || '20260801';
+    const uid = `${activePlan.id.replace(/[^a-zA-Z0-9-]/g, '')}@afterglow.local`;
+    const dtStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
     const icsData = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
       'PRODID:-//AfterGlow v1.0//Event Itinerary//EN',
       'BEGIN:VEVENT',
-      `SUMMARY:${activePlan.eventTitle}`,
-      `DESCRIPTION:AfterGlow Itinerary Plan for ${activePlan.eventTitle}. Location: ${activePlan.eventVenue}`,
-      `LOCATION:${activePlan.eventVenue}, ${activePlan.eventCity}`,
-      `DTSTART:${activePlan.eventDate.replace(/-/g, '')}T200000Z`,
-      `DTEND:${activePlan.eventDate.replace(/-/g, '')}T235900Z`,
+      `UID:${uid}`,
+      `DTSTAMP:${dtStamp}`,
+      `SUMMARY:${escapeIcsText(activePlan.eventTitle)}`,
+      `DESCRIPTION:${escapeIcsText(`AfterGlow Itinerary Plan for ${activePlan.eventTitle}. Location: ${activePlan.eventVenue}`)}`,
+      `LOCATION:${escapeIcsText(`${activePlan.eventVenue}, ${activePlan.eventCity}`)}`,
+      `DTSTART:${icsDate}T200000`,
+      `DTEND:${icsDate}T235900`,
       'STATUS:CONFIRMED',
       'END:VEVENT',
       'END:VCALENDAR',
@@ -201,6 +220,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
 
     const text = `AFTERGLOW PLAN — ${activePlan.eventTitle}\n${activePlan.eventDate}\n${activePlan.eventVenue}, ${activePlan.eventCity}\nDirections: ${getDirectionsUrl(activePlan.eventVenue)}\n\nSCHEDULE\n${scheduleSummary}\n\nTicket purchase and final prices are handled by the provider.`;
 
+<<<<<<< Updated upstream
     try {
       if (navigator.share) {
         await navigator.share({ title: `AfterGlow: ${activePlan.eventTitle}`, text });
@@ -224,6 +244,24 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
       if (error instanceof Error && error.name === 'AbortError') return;
       setCopiedToast(false);
     }
+=======
+    navigator.clipboard?.writeText(text).catch(() => {});
+    setCopiedToast('Itinerary summary copied to clipboard! Ready to paste into group chat.');
+    setTimeout(() => setCopiedToast(null), 3000);
+  };
+
+  const handleCopyShareLink = () => {
+    const token = encodeItineraryShare(activePlan);
+    const shareUrl = `${window.location.origin}${window.location.pathname}#plan=${token}`;
+    navigator.clipboard?.writeText(shareUrl).catch(() => {});
+    setCopiedToast('Shareable itinerary link copied! Send it to your crew to import this plan.');
+    setTimeout(() => setCopiedToast(null), 3500);
+  };
+
+  const handleDeletePlan = () => {
+    setItineraries((prev) => prev.filter((p) => p.id !== activePlan.id));
+    setActivePlanIndex(0);
+>>>>>>> Stashed changes
   };
 
   return (
@@ -294,7 +332,15 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
               </div>
 
               {/* Action buttons */}
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={handleCopyShareLink}
+                  className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 hover:text-white transition-all text-xs flex items-center gap-1.5"
+                  title="Copy shareable itinerary link"
+                >
+                  <Link2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Copy Link</span>
+                </button>
                 <button
                   onClick={handleShareSummary}
                   className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 hover:text-white transition-all text-xs flex items-center gap-1.5"
@@ -311,13 +357,24 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                   <Download className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Add to Cal</span>
                 </button>
+                <button
+                  onClick={handleDeletePlan}
+                  className="p-2 rounded-xl bg-slate-800 hover:bg-rose-950/60 text-slate-400 hover:text-rose-400 border border-slate-700 hover:border-rose-500/40 transition-all text-xs flex items-center gap-1"
+                  title="Delete this itinerary"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
               </div>
             </div>
 
             {copiedToast && (
               <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs flex items-center gap-2 animate-fade-in">
                 <Sparkles className="w-4 h-4" />
+<<<<<<< Updated upstream
                 <span>Share the plan and venue directions. Crew and expense details stay private.</span>
+=======
+                <span>{copiedToast}</span>
+>>>>>>> Stashed changes
               </div>
             )}
 
@@ -378,15 +435,26 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                       />
                     </div>
                   </div>
-                  <div>
-                    <label className="text-[11px] text-slate-400 block mb-1">Location / Venue</label>
-                    <input
-                      type="text"
-                      value={newScheduleItem.location}
-                      onChange={(e) => setNewScheduleItem({ ...newScheduleItem, location: e.target.value })}
-                      placeholder="e.g. Hotel Indigo Lounge"
-                      className="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                    <div>
+                      <label className="text-[11px] text-slate-400 block mb-1">Location / Venue</label>
+                      <input
+                        type="text"
+                        value={newScheduleItem.location}
+                        onChange={(e) => setNewScheduleItem({ ...newScheduleItem, location: e.target.value })}
+                        placeholder="e.g. Hotel Indigo Lounge"
+                        className="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white"
+                      />
+                    </div>
+                    <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pb-1.5">
+                      <input
+                        type="checkbox"
+                        checked={newScheduleItem.afterMidnight}
+                        onChange={(e) => setNewScheduleItem({ ...newScheduleItem, afterMidnight: e.target.checked })}
+                        className="accent-rose-500 rounded"
+                      />
+                      <span>After Midnight (+1 day in timeline)</span>
+                    </label>
                   </div>
                   <div className="flex justify-end">
                     <button

@@ -13,6 +13,7 @@ interface NavbarProps {
   events?: EventItem[];
   isTicketmasterConnected?: boolean;
   isSearchingTicketmaster?: boolean;
+  onSubmitSearch?: (query: string) => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -25,6 +26,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   events = [],
   isTicketmasterConnected = false,
   isSearchingTicketmaster = false,
+  onSubmitSearch,
 }) => {
   return (
     <header className="sticky top-0 z-40 backdrop-blur-xl bg-[#0b0d14]/85 border-b border-slate-800/80 transition-all">
@@ -75,6 +77,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               }}
               isTicketmasterConnected={isTicketmasterConnected}
               isSearchingTicketmaster={isSearchingTicketmaster}
+              onSubmitSearch={onSubmitSearch}
               placeholder="Search by artist, venue, city, state, or ZIP..."
             />
           </div>
@@ -167,6 +170,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             }}
             isTicketmasterConnected={isTicketmasterConnected}
             isSearchingTicketmaster={isSearchingTicketmaster}
+            onSubmitSearch={onSubmitSearch}
             placeholder="Search artists, venues, or ZIP codes..."
           />
         </div>
