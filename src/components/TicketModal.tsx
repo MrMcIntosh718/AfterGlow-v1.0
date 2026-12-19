@@ -22,6 +22,7 @@ export const TicketModal: React.FC<TicketModalProps> = ({
   const [activePlatformIndex, setActivePlatformIndex] = useState<number>(0);
   const [purchaseStep, setPurchaseStep] = useState<'compare' | 'confirm' | 'success'>('compare');
   const [buyerName, setBuyerName] = useState<string>('Alex Hunter');
+  const [isProcessing, setIsProcessing] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -59,16 +60,20 @@ export const TicketModal: React.FC<TicketModalProps> = ({
   const lowestPriceItem = platformComparisons[0];
   const selectedPlatformItem = platformComparisons[activePlatformIndex] || lowestPriceItem;
 
-  const handleSimulatePurchase = () => {
+  const handleSimulatePurchase = async () => {
     if (!selectedPlatformItem || !selectedPlatformItem.tier) return;
 
-    // Launch confetti!
-    confetti({
-      particleCount: 100,
-      spread: 70,
-      origin: { y: 0.6 },
-      colors: ['#f43f5e', '#fb7185', '#f59e0b', '#38bdf8', '#ffffff'],
-    });
+    // Show loading state for wallet issuance (simulated delay)
+    setIsProcessing(true);
+    
+    try {
+      // Launch confetti!
+      confetti({
+        particleCount: 100,
+        spread: 70,
+        origin: { y: 0.6 },
+        colors: ['#f43f5e', '#fb7185', '#f59e0b', '#38bdf8', '#ffffff'],
+      });
 
     const newPass: UserPass = {
       id: createId('pass'),
@@ -92,8 +97,33 @@ export const TicketModal: React.FC<TicketModalProps> = ({
       purchasedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
     };
 
-    onTicketPurchased(newPass);
-    setPurchaseStep('success');
+      const newPass: UserPass = {
+        id: createId('pass'),
+        eventId: event.id,
+        eventTitle: event.title,
+        venue: event.venue,
+        city: event.city,
+        date: event.formattedDate,
+        dateISO: event.date,
+        time: event.time,
+        doorsOpen: event.doorsOpen,
+        tier: selectedPlatformItem.tier.tierName,
+        platform: selectedPlatformItem.platform.platformName,
+        pricePaid: selectedPlatformItem.tier.totalPrice * quantity,
+        quantity: quantity,
+        qrCodeData: `AFTERGLOW-${event.id.toUpperCase()}-${Date.now().toString(36).toUpperCase()}`,
+        barcodeNumber: `8492049104${Math.floor(1000 + Math.random() * 9000)}`,
+        seatInfo: selectedPlatformItem.tier.tierName.includes('VIP') ? 'Section VIP • Row 1 • Lounge Pass' : 'General Admission • Floor Area',
+        gate: 'Gate B (North Entry)',
+        holderName: buyerName || 'Alex Hunter',
+        purchasedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      };
+
+      onTicketPurchased(newPass);
+      setPurchaseStep('success');
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const liveProviderUrl = event.ticketPlatforms.find((platform) => platform.platformName === 'Ticketmaster')?.directUrl;
@@ -452,10 +482,27 @@ export const TicketModal: React.FC<TicketModalProps> = ({
               </button>
               <button
                 onClick={handleSimulatePurchase}
-                className="flex items-center gap-2 px-6 py-2.5 text-xs sm:text-sm font-bold bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 active:scale-95 text-white rounded-xl shadow-lg shadow-emerald-500/25 transition-all"
+                disabled={isProcessing}
+                className={`flex items-center gap-2 px-6 py-2.5 text-xs sm:text-sm font-bold rounded-xl shadow-lg transition-all ${
+                  isProcessing
+                    ? 'bg-slate-700 cursor-not-allowed opacity-75'
+                    : 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 active:scale-95 text-white shadow-emerald-500/25'
+                }`}
               >
-                <Sparkles className="w-4 h-4" />
-                <span>Confirm & Issue Pass</span>
+                {isProcessing ? (
+                  <>
+                    <svg className="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    <span>Issuing Pass...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4" />
+                    <span>Confirm & Issue Pass</span>
+                  </>
+                )}
               </button>
             </>
           )}

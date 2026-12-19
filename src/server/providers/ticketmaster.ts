@@ -245,70 +245,86 @@ export function createTicketmasterProvider(config: TicketmasterProviderConfig): 
       url.searchParams.set('keyword', query.trim());
       url.searchParams.set('size', '5');
 
-      const response = await fetchFn(url.toString(), {
-        headers: {
-          Accept: 'application/json',
-          'User-Agent': 'AfterGlow-Aggregator/1.0',
-        },
-        signal: AbortSignal.timeout(6_000),
-      });
-
-      if (!response.ok) return [];
-
-      const data = await response.json();
-      const embedded = data._embedded || {};
-      const suggestions: LiveSuggestionItem[] = [];
-      const seen = new Set<string>();
-
-      for (const attraction of embedded.attractions || []) {
-        if (!attraction?.name) continue;
-        const dedupeKey = `artist:${String(attraction.name).toLowerCase()}`;
-        if (seen.has(dedupeKey)) continue;
-        seen.add(dedupeKey);
-        const genre = attraction.classifications?.[0]?.genre?.name;
-        const segment = attraction.classifications?.[0]?.segment?.name;
-        suggestions.push({
-          type: 'artist',
-          title: attraction.name,
-          subtitle: [segment, genre].filter(Boolean).join(' • ') || 'Artist / Performer',
-          value: attraction.name,
+      try {
+        const response = await fetchWithRetry(fetchFn, url.toString(), {
+          headers: {
+            Accept: 'application/json',
+            'User-Agent': 'AfterGlow-Aggregator/1.0',
+          },
+          signal: AbortSignal.timeout(6_000),
         });
-      }
 
-      for (const venue of embedded.venues || []) {
-        if (!venue?.name) continue;
-        const dedupeKey = `venue:${String(venue.name).toLowerCase()}`;
-        if (seen.has(dedupeKey)) continue;
-        seen.add(dedupeKey);
-        const location = [venue.city?.name, venue.state?.stateCode, venue.postalCode].filter(Boolean).join(', ');
-        suggestions.push({
-          type: 'venue',
-          title: venue.name,
-          subtitle: location || 'Live Venue',
-          value: venue.name,
-        });
-      }
+        if (!response.ok) {
+          throw new ProviderError(
+            'ticketmaster',
+            `Ticketmaster suggestions API returned HTTP ${response.status}`,
+            'upstream',
+            response.status,
+          );
+        }
 
-      for (const ev of embedded.events || []) {
-        if (!ev?.name) continue;
-        const dedupeKey = `event:${String(ev.name).toLowerCase()}`;
-        if (seen.has(dedupeKey)) continue;
-        seen.add(dedupeKey);
-        const v = ev._embedded?.venues?.[0];
-        const rawDate = ev.dates?.start?.localDate;
-        const subtitleParts = [
-          rawDate ? formatEventDate(rawDate) : '',
-          v?.name ? `${v.name}${v.city?.name ? `, ${v.city.name}` : ''}` : '',
-        ].filter(Boolean);
-        suggestions.push({
-          type: 'event',
-          title: ev.name,
-          subtitle: subtitleParts.join(' • ') || 'Live Event',
-          value: ev.name,
-        });
-      }
+        const data = await response.json();
+        const embedded = data._embedded || {};
+        const suggestions: LiveSuggestionItem[] = [];
+        const seen = new Set<string>();
 
-      return suggestions.slice(0, 8);
+        for (const attraction of embedded.attractions || []) {
+          if (!attraction?.name) continue;
+          const dedupeKey = `artist:${String(attraction.name).toLowerCase()}`;
+          if (seen.has(dedupeKey)) continue;
+          seen.add(dedupeKey);
+          const genre = attraction.classifications?.[0]?.genre?.name;
+          const segment = attraction.classifications?.[0]?.segment?.name;
+          suggestions.push({
+            type: 'artist',
+            title: attraction.name,
+            subtitle: [segment, genre].filter(Boolean).join(' • ') || 'Artist / Performer',
+            value: attraction.name,
+          });
+        }
+
+        for (const venue of embedded.venues || []) {
+          if (!venue?.name) continue;
+          const dedupeKey = `venue:${String(venue.name).toLowerCase()}`;
+          if (seen.has(dedupeKey)) continue;
+          seen.add(dedupeKey);
+          const location = [venue.city?.name, venue.state?.stateCode, venue.postalCode].filter(Boolean).join(', ');
+          suggestions.push({
+            type: 'venue',
+            title: venue.name,
+            subtitle: location || 'Live Venue',
+            value: venue.name,
+          });
+        }
+
+        for (const ev of embedded.events || []) {
+          if (!ev?.name) continue;
+          const dedupeKey = `event:${String(ev.name).toLowerCase()}`;
+          if (seen.has(dedupeKey)) continue;
+          seen.add(dedupeKey);
+          const v = ev._embedded?.venues?.[0];
+          const rawDate = ev.dates?.start?.localDate;
+          const subtitleParts = [
+            rawDate ? formatEventDate(rawDate) : '',
+            v?.name ? `${v.name}${v.city?.name ? `, ${v.city.name}` : ''}` : '',
+          ].filter(Boolean);
+          suggestions.push({
+            type: 'event',
+            title: ev.name,
+            subtitle: subtitleParts.join(' • ') || 'Live Event',
+            value: ev.name,
+          });
+        }
+
+        return suggestions.slice(0, 8);
+      } catch (error) {
+        if (error instanceof ProviderError) throw error;
+        throw new ProviderError(
+          'ticketmaster',
+          'Ticketmaster suggestions request failed.',
+          isTimeoutError(error) ? 'timeout' : 'upstream',
+        );
+      }
     },
   };
 }

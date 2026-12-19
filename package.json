@@ -8,7 +8,9 @@
     "start": "tsx server.ts",
     "build": "tsc && vite build",
     "lint": "tsc --noEmit && tsc -p tsconfig.server.json --noEmit",
-    "test": "tsx --test src/shared/ticketmasterMapping.test.ts src/shared/eventUtils.test.ts server.test.ts"
+    "test": "node scripts/test-runner.js",
+    "test:unit": "tsx --test src/shared/ticketmasterMapping.test.ts src/shared/eventUtils.test.ts",
+    "test:integration": "tsx --test server.test.ts"
   },
   "dependencies": {
     "@types/express": "^5.0.6",

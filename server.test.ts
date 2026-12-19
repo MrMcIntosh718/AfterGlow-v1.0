@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createApp, isAllowedPartnerUrl, isValidIsoDate } from './server.ts';
+import { createOverpassPoiProvider } from './src/server/providers/overpass.ts';
+import { ProviderError } from './src/server/providers/errors.ts';
 
 async function withServer(
   options: Parameters<typeof createApp>[0],
@@ -181,5 +183,150 @@ test('GET /api/ticketmaster/suggest returns mapped live suggestions and caches t
     const secondBody = await second.json();
     assert.equal(secondBody.cached, true);
     assert.equal(suggestCalls, 1);
+  });
+});
+
+test('GET /api/ticketmaster/suggest reports upstream 429 as a failure and does not retry it', async () => {
+  let upstreamCalls = 0;
+  const mockFetch: typeof fetch = async () => {
+    upstreamCalls += 1;
+    return new Response('rate limited', { status: 429 });
+  };
+
+  await withServer({ getApiKey: () => 'test-key', fetchImpl: mockFetch }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/ticketmaster/suggest?q=concert`);
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, false);
+    assert.equal(body.error.code, 'upstream');
+    assert.equal(body.error.provider, 'ticketmaster');
+    assert.equal(body.error.upstreamStatus, 429);
+    assert.deepEqual(body.suggestions, []);
+    assert.equal(upstreamCalls, 1);
+  });
+});
+
+test('GET /api/ticketmaster/suggest retries network errors and returns a structured failure', async () => {
+  let upstreamCalls = 0;
+  const mockFetch: typeof fetch = async () => {
+    upstreamCalls += 1;
+    throw new TypeError('socket disconnected');
+  };
+
+  await withServer({ getApiKey: () => 'test-key', fetchImpl: mockFetch }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/ticketmaster/suggest?q=concert`);
+    const body = await response.json();
+
+    assert.equal(body.success, false);
+    assert.equal(body.error.code, 'upstream');
+    assert.equal(body.error.provider, 'ticketmaster');
+    assert.equal(body.error.message, 'Ticketmaster suggestions request failed.');
+    assert.deepEqual(body.suggestions, []);
+    assert.equal(upstreamCalls, 2);
+  });
+});
+
+test('Overpass provider throws a structured ProviderError for non-success HTTP responses', async () => {
+  const provider = createOverpassPoiProvider(async () => new Response('forbidden', { status: 403 }));
+
+  await assert.rejects(
+    provider.searchNearby({ latitude: 40.7, longitude: -74 }),
+    (error: unknown) => {
+      assert.ok(error instanceof ProviderError);
+      assert.equal(error.provider, 'openstreetmap-overpass');
+      assert.equal(error.code, 'upstream');
+      assert.equal(error.upstreamStatus, 403);
+      return true;
+    },
+  );
+});
+
+test('GET /api/places/nearby returns Overpass success and structured upstream failures', async () => {
+  let status = 200;
+  const mockFetch: typeof fetch = async () =>
+    status === 200
+      ? new Response(JSON.stringify({ elements: [] }), { status: 200 })
+      : new Response('forbidden', { status });
+
+  await withServer({ getApiKey: () => '', fetchImpl: mockFetch }, async (baseUrl) => {
+    const success = await fetch(`${baseUrl}/api/places/nearby?lat=40.7&lon=-74`);
+    const successBody = await success.json();
+    assert.equal(success.status, 200);
+    assert.equal(successBody.success, true);
+    assert.deepEqual(successBody.places, []);
+
+    status = 403;
+    const failure = await fetch(`${baseUrl}/api/places/nearby?lat=40.8&lon=-74`);
+    const failureBody = await failure.json();
+    assert.equal(failure.status, 502);
+    assert.equal(failureBody.success, false);
+    assert.equal(failureBody.error.code, 'upstream');
+    assert.equal(failureBody.error.provider, 'openstreetmap-overpass');
+    assert.equal(failureBody.error.upstreamStatus, 403);
+    assert.deepEqual(failureBody.places, []);
+  });
+});
+
+test('POST /api/passes/wallet returns success when PassKit issues a pass', async () => {
+  const mockFetch: typeof fetch = async () =>
+    new Response(JSON.stringify({ url: 'https://passes.example/pass/123' }), { status: 201 });
+
+  await withServer({
+    getApiKey: () => '',
+    getPasskitClientId: () => 'client',
+    getPasskitClientSecret: () => 'secret',
+    getPasskitProgramId: () => 'program',
+    fetchImpl: mockFetch,
+  }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/passes/wallet`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ eventId: 'event-1', eventTitle: 'Show', holderName: 'Alex', barcodeNumber: '123' }),
+    });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.equal(body.issued, true);
+    assert.equal(body.passUrl, 'https://passes.example/pass/123');
+  });
+});
+
+test('POST /api/passes/wallet returns structured failures for network and timeout errors', async () => {
+  let failure: Error = new TypeError('socket disconnected');
+  const mockFetch: typeof fetch = async () => {
+    throw failure;
+  };
+  const options = {
+    getApiKey: () => '',
+    getPasskitClientId: () => 'client',
+    getPasskitClientSecret: () => 'secret',
+    getPasskitProgramId: () => 'program',
+    fetchImpl: mockFetch,
+  };
+
+  await withServer(options, async (baseUrl) => {
+    const request = () => fetch(`${baseUrl}/api/passes/wallet`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ eventId: 'event-1', eventTitle: 'Show', holderName: 'Alex', barcodeNumber: '123' }),
+    });
+
+    const networkResponse = await request();
+    const networkBody = await networkResponse.json();
+    assert.equal(networkResponse.status, 502);
+    assert.equal(networkBody.success, false);
+    assert.equal(networkBody.issued, false);
+    assert.equal(networkBody.error.code, 'upstream');
+    assert.equal(networkBody.error.provider, 'passkit');
+
+    failure = new DOMException('request timed out', 'TimeoutError');
+    const timeoutResponse = await request();
+    const timeoutBody = await timeoutResponse.json();
+    assert.equal(timeoutResponse.status, 504);
+    assert.equal(timeoutBody.success, false);
+    assert.equal(timeoutBody.issued, false);
+    assert.equal(timeoutBody.error.code, 'timeout');
+    assert.equal(timeoutBody.error.provider, 'passkit');
   });
 });

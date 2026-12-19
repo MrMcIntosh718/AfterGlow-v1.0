@@ -45,9 +45,49 @@ export const HostEventModal: React.FC<HostEventModalProps> = ({
 
   if (!isOpen) return null;
 
+  // Validate host event form data
+  const validateHostEvent = (
+    title: string,
+    artist: string,
+    venue: string,
+    city: string,
+    state: string,
+    date: string,
+    time: string,
+  ): boolean => {
+    if (!title || title.length < 3) return false;
+    if (!artist || artist.length < 2) return false;
+    if (!venue || venue.length < 3) return false;
+    if (!city || !state) return false;
+
+    // Validate date format (YYYY-MM-DD)
+    const dateMatch = /^\d{4}-\d{2}-\d{2}$/.exec(date);
+    if (!dateMatch) return false;
+    const [year, month, day] = date.split('-').map(Number);
+    const dateObj = new Date(year, month - 1, day);
+    if (dateObj.getFullYear() !== year ||
+        dateObj.getMonth() + 1 !== month ||
+        dateObj.getDate() !== day) {
+      return false;
+    }
+
+    // Validate time format (HH:MM AM/PM or HH:MM)
+    const timeMatch = /^\d{1,2}:\d{2}(AM|PM)?$/.exec(time);
+    if (!timeMatch) return false;
+
+    return true;
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !venue.trim()) return;
+
+    // Validate form data before submission
+    if (!validateHostEvent(title, artist, venue, city, state, date, time)) {
+      alert('Please fill in all required fields correctly.\n- Title must be at least 3 characters\n- Artist name is required\n- Venue and location are required\n- Date format: YYYY-MM-DD\n- Time format: HH:MM AM/PM');
+      return;
+    }
+
+    if (!title.trim() || !venue.trim()) {
 
     const parsedGa = Number.parseFloat(gaPrice);
     const parsedVip = Number.parseFloat(vipPrice);

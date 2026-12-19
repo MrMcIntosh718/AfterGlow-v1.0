@@ -74,19 +74,50 @@ export interface LiveSuggestion {
   value: string;
 }
 
+export interface TicketmasterSuggestionsResult {
+  success: boolean;
+  suggestions: LiveSuggestion[];
+  error?: {
+    code: string;
+    message: string;
+    upstreamStatus?: number;
+  };
+}
+
 export async function fetchTicketmasterSuggestions(
   query: string,
   signal?: AbortSignal,
-): Promise<LiveSuggestion[]> {
+): Promise<TicketmasterSuggestionsResult> {
   try {
     const trimmed = query.trim();
-    if (trimmed.length < 2) return [];
+    if (trimmed.length < 2) return { success: true, suggestions: [] };
     const res = await fetch(`/api/ticketmaster/suggest?q=${encodeURIComponent(trimmed)}`, { signal });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return Array.isArray(data.suggestions) ? data.suggestions : [];
-  } catch (err: any) {
-    if (err?.name === 'AbortError') return [];
-    return [];
+    const data = await res.json().catch(() => null);
+    const suggestions = Array.isArray(data?.suggestions) ? data.suggestions : [];
+    if (!res.ok || data?.success === false) {
+      return {
+        success: false,
+        suggestions: [],
+        error: {
+          code: typeof data?.error?.code === 'string' ? data.error.code : `http_${res.status}`,
+          message: typeof data?.error?.message === 'string'
+            ? data.error.message
+            : `Ticketmaster suggestions request failed (HTTP ${res.status}).`,
+          upstreamStatus: typeof data?.error?.upstreamStatus === 'number'
+            ? data.error.upstreamStatus
+            : undefined,
+        },
+      };
+    }
+    return { success: true, suggestions };
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      return { success: false, suggestions: [], error: { code: 'aborted', message: 'Request cancelled.' } };
+    }
+    return {
+      success: false,
+      suggestions: [],
+      error: { code: 'network_error', message: 'Unable to reach Ticketmaster suggestions right now.' },
+    };
   }
 }

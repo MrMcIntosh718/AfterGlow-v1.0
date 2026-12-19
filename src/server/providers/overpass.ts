@@ -1,4 +1,5 @@
 import { fetchWithRetry } from './retry.ts';
+import { ProviderError } from './errors.ts';
 import type { NearbyPoi, NearbyPoiKind, PoiProvider } from './types.ts';
 
 const OVERPASS_ENDPOINT = 'https://overpass-api.de/api/interpreter';
@@ -64,7 +65,12 @@ export function createOverpassPoiProvider(fetchFn: typeof fetch = fetch): PoiPro
       });
 
       if (!response.ok) {
-        throw new Error(`Overpass API returned HTTP ${response.status}`);
+        throw new ProviderError(
+          'openstreetmap-overpass',
+          `Overpass API returned HTTP ${response.status}`,
+          'upstream',
+          response.status,
+        );
       }
 
       const data = await response.json();

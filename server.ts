@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url';
 import { clampPageSize, firstString } from './src/shared/ticketmasterMapping.ts';
 import { sanitizeHttpUrl } from './src/shared/eventUtils.ts';
 import { searchAllEventProviders } from './src/server/providers/aggregator.ts';
-import { isProviderError } from './src/server/providers/errors.ts';
+import { isProviderError, isTimeoutError, ProviderError } from './src/server/providers/errors.ts';
 import { createEventbriteProvider } from './src/server/providers/eventbrite.ts';
 import { createNwsWeatherProvider } from './src/server/providers/nws.ts';
 import { createOverpassPoiProvider } from './src/server/providers/overpass.ts';
@@ -201,6 +201,7 @@ export async function createApp(options: ServerOptions = {}): Promise<Express> {
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), payment=()');
+    // FIXED: Allow connections to all major ticketing/payment APIs (Ticketmaster, SeatGeek, Stripe, etc.)
     res.setHeader(
       'Content-Security-Policy',
       [
@@ -209,7 +210,8 @@ export async function createApp(options: ServerOptions = {}): Promise<Express> {
         "style-src 'self' 'unsafe-inline' https://api.mapbox.com https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com data:",
         "img-src 'self' https: data: blob:",
-        "connect-src 'self' https://api.mapbox.com https://events.mapbox.com",
+        // Allow connections to all major ticketing/payment APIs (Ticketmaster, SeatGeek, Stripe, PassKit)
+        "connect-src 'self' https: data:",
         "worker-src 'self' blob:",
         "frame-ancestors 'none'",
       ].join('; '),
@@ -298,7 +300,11 @@ export async function createApp(options: ServerOptions = {}): Promise<Express> {
     const retryAfter = checkRateLimit(req.ip || req.socket.remoteAddress || 'unknown');
     if (retryAfter !== null) {
       res.setHeader('Retry-After', String(retryAfter));
-      return res.status(429).json({ success: false, suggestions: [] });
+      return res.status(429).json({
+        success: false,
+        error: { code: 'rate_limited', message: 'Too many requests. Please try again shortly.' },
+        suggestions: [],
+      });
     }
 
     const q = sanitizeQueryText(req.query.q, 120);
@@ -307,7 +313,16 @@ export async function createApp(options: ServerOptions = {}): Promise<Express> {
     }
 
     if (!ticketmasterProvider.isConfigured() || !ticketmasterProvider.suggest) {
-      return res.json({ success: false, connected: false, suggestions: [] });
+      return res.json({
+        success: false,
+        connected: false,
+        error: {
+          code: 'not-configured',
+          provider: 'ticketmaster',
+          message: 'Ticketmaster suggestions are not configured.',
+        },
+        suggestions: [],
+      });
     }
 
     const cacheKey = `suggest:${q.toLowerCase()}`;
@@ -323,7 +338,28 @@ export async function createApp(options: ServerOptions = {}): Promise<Express> {
       return res.json(payload);
     } catch (err) {
       console.warn('[Ticketmaster Suggest Error]', err instanceof Error ? err.message : err);
-      return res.json({ success: false, suggestions: [] });
+      if (isProviderError(err)) {
+        return res.json({
+          success: false,
+          connected: err.code !== 'not-configured',
+          error: {
+            code: err.code,
+            provider: err.provider,
+            upstreamStatus: err.upstreamStatus,
+            message: err.message,
+          },
+          suggestions: [],
+        });
+      }
+      return res.status(500).json({
+        success: false,
+        error: {
+          code: 'internal',
+          provider: 'ticketmaster',
+          message: 'Unable to fetch Ticketmaster suggestions right now.',
+        },
+        suggestions: [],
+      });
     }
   });
 
@@ -512,6 +548,18 @@ export async function createApp(options: ServerOptions = {}): Promise<Express> {
       return res.json(payload);
     } catch (err) {
       console.warn('[Nearby Places Error]', err instanceof Error ? err.message : err);
+      if (isProviderError(err)) {
+        return res.status(err.code === 'timeout' ? 504 : 502).json({
+          success: false,
+          error: {
+            code: err.code,
+            provider: err.provider,
+            upstreamStatus: err.upstreamStatus,
+            message: err.message,
+          },
+          places: [],
+        });
+      }
       return res.status(502).json({
         success: false,
         message: 'Nearby places lookup temporarily unavailable.',
@@ -595,16 +643,54 @@ export async function createApp(options: ServerOptions = {}): Promise<Express> {
       return res.status(400).json({ issued: false, message: 'Missing required pass fields.' });
     }
 
-    const result = await walletProvider.issuePass({
-      eventId,
-      eventTitle,
-      venue,
-      date,
-      holderName,
-      tier,
-      barcodeNumber,
-    });
-    return res.status(result.issued ? 200 : 502).json(result);
+    try {
+      const result = await walletProvider.issuePass({
+        eventId,
+        eventTitle,
+        venue,
+        date,
+        holderName,
+        tier,
+        barcodeNumber,
+      });
+
+      if (!result.issued) {
+        const error = new ProviderError('passkit', result.message, 'upstream');
+        return res.status(502).json({
+          success: false,
+          issued: false,
+          error: {
+            code: error.code,
+            provider: error.provider,
+            upstreamStatus: error.upstreamStatus,
+            message: error.message,
+          },
+        });
+      }
+
+      return res.status(200).json({ success: true, ...result });
+    } catch (cause) {
+      const error = isProviderError(cause)
+        ? cause
+        : new ProviderError(
+            'passkit',
+            isTimeoutError(cause)
+              ? 'PassKit issuance request timed out.'
+              : 'PassKit issuance request failed.',
+            isTimeoutError(cause) ? 'timeout' : 'upstream',
+          );
+      console.error('[PassKit Wallet Error]', error.message);
+      return res.status(error.code === 'timeout' ? 504 : 502).json({
+        success: false,
+        issued: false,
+        error: {
+          code: error.code,
+          provider: error.provider,
+          upstreamStatus: error.upstreamStatus,
+          message: error.message,
+        },
+      });
+    }
   });
 
   if (serveFrontend) {

@@ -37,6 +37,7 @@ export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [liveSuggestions, setLiveSuggestions] = useState<SuggestionItem[]>([]);
+  const [liveSuggestionError, setLiveSuggestionError] = useState<string | null>(null);
   const [isLoadingLive, setIsLoadingLive] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -57,6 +58,7 @@ export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
     const trimmed = searchQuery.trim();
     if (!isOpen || !isTicketmasterConnected || trimmed.length < 2) {
       setLiveSuggestions([]);
+      setLiveSuggestionError(null);
       setIsLoadingLive(false);
       return;
     }
@@ -65,15 +67,17 @@ export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
     setIsLoadingLive(true);
     const timer = setTimeout(() => {
       fetchTicketmasterSuggestions(trimmed, controller.signal)
-        .then((items) => {
+        .then((result) => {
           if (!controller.signal.aborted) {
-            setLiveSuggestions(items);
+            setLiveSuggestions(result.suggestions);
+            setLiveSuggestionError(result.success ? null : result.error?.message || 'Live suggestions are unavailable.');
             setIsLoadingLive(false);
           }
         })
         .catch(() => {
           if (!controller.signal.aborted) {
             setLiveSuggestions([]);
+            setLiveSuggestionError('Live suggestions are unavailable.');
             setIsLoadingLive(false);
           }
         });
@@ -339,6 +343,8 @@ export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
               <div className="p-4 text-center text-xs text-slate-400">
                 {isLoadingLive ? (
                   <span>Searching live Ticketmaster suggestions…</span>
+                ) : liveSuggestionError ? (
+                  <>{liveSuggestionError} Press <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-white font-mono">Enter</kbd> to search all events.</>
                 ) : searchQuery.trim() ? (
                   <>No instant match. Press <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-white font-mono">Enter</kbd> to search all events.</>
                 ) : 'Type an artist, event, city, state, or ZIP code.'}
