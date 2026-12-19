@@ -8,7 +8,7 @@ Discovery, saved events, planning, expense splitting, and passes form a clear jo
 
 - Reworked navigation and discovery around a featured event, prominent search, responsive event cards, and an optional map.
 - Added a For you view that prioritizes selected interests and categories from saved events. Interests are stored on the current device.
-- Saved event details now persist locally so live listings remain available after a reload.
+- Only events explicitly saved by the user have their details stored locally. Unsaved live listings still depend on Ticketmaster after reload.
 - Corrected compilation errors in the host form and simulated ticket purchase dialog.
 
 ## Priorities for the next release
@@ -21,4 +21,4 @@ Discovery, saved events, planning, expense splitting, and passes form a clear jo
 
 ## Verification
 
-Both TypeScript checks, the production build, and 30 automated tests passed using direct Node entry points. On Windows, the ampersand in the project path can interfere with npm's command shims. Running the TypeScript and Vite entry points directly worked in this environment.
+Both TypeScript checks, the production build, and 32 automated tests passed using direct Node entry points. Two new tests cover minimum-fee totals and fee breakdowns. Provider integration tests use controlled responses and do not establish live API availability. On Windows, the ampersand in the project path can interfere with npm's command shims. Running the TypeScript and Vite entry points directly worked in this environment.
