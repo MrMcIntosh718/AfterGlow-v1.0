@@ -1,9 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import { 
   Search, Filter, MapPin, Calendar, Clock, Star, Bell, BellOff, 
-  ArrowUpDown, ShieldCheck, Ticket, PlusCircle, Check, Sparkles, ChevronRight, Zap, RefreshCw, Heart
+  ArrowUpDown, Ticket, PlusCircle, Check, Sparkles, RefreshCw, Heart, SlidersHorizontal, Map as MapIcon, ArrowRight
 } from 'lucide-react';
-import { EventItem } from '../types';
+import { EventItem, CategoryType } from '../types';
 import { getMinTicketPrice } from '../shared/eventUtils';
 import { SearchAutocomplete } from './SearchAutocomplete';
 import { EventMap } from './EventMap';
@@ -52,6 +52,19 @@ export const TicketAggregator: React.FC<TicketAggregatorProps> = ({
   const [maxPrice, setMaxPrice] = useState<number>(350);
   const [sortBy, setSortBy] = useState<'deal' | 'price-asc' | 'date' | 'rating'>('deal');
   const [showSavedOnly, setShowSavedOnly] = useState(false);
+  const [showMap, setShowMap] = useState(false);
+  const [showInterests, setShowInterests] = useState(false);
+  const [forYou, setForYou] = useState(false);
+  const [interests, setInterests] = useState<CategoryType[]>(() => {
+    try {
+      const value: unknown = JSON.parse(localStorage.getItem('afterglow_interests') || '[]');
+      return Array.isArray(value) ? value.filter((v): v is CategoryType => ['EDM / Festival', 'Concert', 'Nightlife', 'Sports', 'Comedy', 'Theater'].includes(v)) : [];
+    } catch { return []; }
+  });
+  React.useEffect(() => {
+    try { localStorage.setItem('afterglow_interests', JSON.stringify(interests)); } catch { /* Storage may be unavailable. */ }
+  }, [interests]);
+  const toggleInterest = (category: CategoryType) => setInterests(prev => prev.includes(category) ? prev.filter(c => c !== category) : [...prev, category]);
 
   const currentApiFilters = useMemo(
     () => ({
@@ -62,6 +75,7 @@ export const TicketAggregator: React.FC<TicketAggregatorProps> = ({
     [selectedCategory, fromDate, toDate],
   );
 
+  const savedCategories = useMemo(() => new Set(events.filter(e => savedEventIds.includes(e.id)).map(e => e.category)), [events, savedEventIds]);
   const savedSet = useMemo(() => new Set(savedEventIds), [savedEventIds]);
   // Count only saved events that still exist in the catalogue.
   const savedCount = useMemo(() => events.filter((e) => savedSet.has(e.id)).length, [events, savedSet]);
@@ -211,6 +225,11 @@ export const TicketAggregator: React.FC<TicketAggregatorProps> = ({
 
       return true;
     }).sort((a, b) => {
+      if (forYou) {
+        const preference = (e: EventItem) => (interests.includes(e.category) ? 3 : 0) + (savedCategories.has(e.category) ? 1 : 0);
+        const difference = preference(b) - preference(a);
+        if (difference) return difference;
+      }
       const priceA = getMinPrice(a) ?? Number.MAX_SAFE_INTEGER;
       const priceB = getMinPrice(b) ?? Number.MAX_SAFE_INTEGER;
       if (sortBy === 'price-asc') {
@@ -225,46 +244,49 @@ export const TicketAggregator: React.FC<TicketAggregatorProps> = ({
       // 'deal' default: combination of rating and price
       return (b.rating * 100 - priceB) - (a.rating * 100 - priceA);
     });
-  }, [events, selectedCategory, selectedCity, fromDate, toDate, maxPrice, searchQuery, sortBy, showSavedOnly, savedSet]);
+  }, [events, selectedCategory, selectedCity, fromDate, toDate, maxPrice, searchQuery, sortBy, showSavedOnly, savedSet, forYou, interests, savedCategories]);
 
   return (
-    <div className="space-y-8 pb-12">
+    <div className="discovery-page pb-12">
       
-      {/* Hero Atmosphere Banner */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#170e24] via-[#0d101d] to-[#120f26] border border-rose-500/20 p-6 sm:p-10 shadow-2xl">
-        <div className="absolute top-0 right-0 -mr-20 -mt-20 w-80 h-80 rounded-full bg-rose-500/15 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 -mb-20 w-72 h-72 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
-
-        <div className="relative max-w-3xl space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-semibold">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-spin" />
-            <span>Never Overpay for Live Experiences</span>
-          </div>
-
-          <h1 className="text-3xl sm:text-5xl font-extrabold text-white font-display tracking-tight leading-[1.15]">
-            Discover Premier Events.<br />
-            <span className="text-gradient-rose">Aggregate Tickets.</span> Plan the <span className="text-gradient-amber">AfterGlow.</span>
-          </h1>
-
-          <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-            Direct real-time comparison across SeatGeek, Ticketmaster, DICE, StubHub & VividSeats with 100% fee transparency, integrated group timeline planning, and digital wallet passes.
-          </p>
-
-          <div className="flex flex-wrap items-center gap-4 pt-2 text-xs text-slate-400">
-            <span className="flex items-center gap-1.5 text-emerald-400 font-medium">
-              <ShieldCheck className="w-4 h-4" /> Zero Hidden Checkout Fees
-            </span>
-            <span>•</span>
-            <span className="flex items-center gap-1.5 text-slate-300">
-              <Ticket className="w-4 h-4 text-rose-400" /> 7 Major Ticket Exchanges
-            </span>
-            <span>•</span>
-            <span className="flex items-center gap-1.5 text-slate-300">
-              <Clock className="w-4 h-4 text-amber-400" /> Pre-Party to After-Party Timeline
-            </span>
+      <section className="discovery-hero" aria-labelledby="discovery-title">
+        <div className="hero-art" style={{ backgroundImage: 'url("' + (events[0]?.bannerUrl || '') + '")' }} />
+        <div className="hero-shade" />
+        <div className="hero-content">
+          <div className="eyebrow"><span className="eyebrow-line" /> THE LIVE EVENT GUIDE</div>
+          <h1 id="discovery-title">Find your next<br /><span>great night.</span></h1>
+          <p>Discover live events, compare tickets, and bring your crew together.</p>
+          <div className="hero-search">
+            <SearchAutocomplete searchQuery={searchQuery} setSearchQuery={setSearchQuery} events={events}
+              onSelectSuggestion={setSearchQuery} isTicketmasterConnected={isTicketmasterConnected}
+              isSearchingTicketmaster={isSearchingTicketmaster}
+              onSubmitSearch={(query) => (onSubmitSearch || onRefreshTicketmaster)?.(query, currentApiFilters)}
+              placeholder="Artist, venue, city or ZIP" />
           </div>
         </div>
+        {events[0] && <button className="featured-caption" onClick={() => onOpenDetailModal(events[0])}>
+          <span><small>FEATURED EVENT</small><strong>{events[0].title}</strong></span><ArrowRight size={19} />
+        </button>}
       </section>
+      <div className="discovery-heading">
+        <div><div className="eyebrow muted">EXPLORE THE LINEUP</div><h2>Discover events</h2></div>
+        <div className="discovery-actions">
+          <button className={forYou ? 'tool-button selected' : 'tool-button'} aria-pressed={forYou}
+            onClick={() => { if (!forYou && interests.length === 0) setShowInterests(true); setForYou(!forYou); }}>
+            <Sparkles size={16} /> For you
+          </button>
+          <button className={showInterests ? 'tool-button selected' : 'tool-button'} aria-expanded={showInterests}
+            onClick={() => setShowInterests(!showInterests)}><SlidersHorizontal size={16} /> Interests</button>
+        </div>
+      </div>
+      {forYou && <p className="recommendation-note">Prioritizing your interests and categories from saved events.</p>}
+      {showInterests && <section className="interest-panel" aria-label="Your interests">
+        <h3>Your interests</h3><p>Choose categories to prioritize in your For you feed. Preferences stay on this device.</p>
+        <div className="flex flex-wrap gap-2">{categories.filter((c): c is CategoryType => c !== 'All').map(c =>
+          <button key={c} className={interests.includes(c) ? 'tool-button selected' : 'tool-button'}
+            aria-pressed={interests.includes(c)} onClick={() => toggleInterest(c)}>{c}</button>)}
+        </div>
+      </section>}
 
       {/* Filter and Control Bar */}
       <div className="space-y-4">
@@ -376,61 +398,18 @@ export const TicketAggregator: React.FC<TicketAggregatorProps> = ({
         </div>
       </div>
 
-      {/* Search Bar with Autocomplete & Ticketmaster Live Bridge */}
-      <div className="space-y-3">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <div className="flex-1 max-w-2xl">
-            <SearchAutocomplete
-              searchQuery={searchQuery}
-              setSearchQuery={setSearchQuery}
-              events={events}
-              onSelectSuggestion={(val) => setSearchQuery(val)}
-              isTicketmasterConnected={isTicketmasterConnected}
-              isSearchingTicketmaster={isSearchingTicketmaster}
-              onSubmitSearch={(query) => (onSubmitSearch || onRefreshTicketmaster)?.(query, currentApiFilters)}
-              placeholder="Search artist, venue, city, state, or ZIP code..."
-            />
-          </div>
-
-          {/* Ticketmaster Live API Connection Status Badge */}
-          <div className="flex items-center gap-2 p-2 px-3 rounded-xl bg-slate-900/80 border border-slate-800 text-xs text-slate-300 shrink-0">
-            <div className={`w-2 h-2 rounded-full ${isTicketmasterConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
-            <span className="font-semibold text-slate-200">
-              {isTicketmasterConnected ? 'Ticketmaster API Connected' : 'Ticketmaster Discovery API Ready'}
-            </span>
-            {onRefreshTicketmaster && (
-              <button
-                onClick={() => onRefreshTicketmaster(searchQuery, currentApiFilters)}
-                disabled={isSearchingTicketmaster}
-                className="ml-1 p-1 hover:text-white text-slate-400 hover:bg-slate-800 rounded transition-all"
-                title="Sync Ticketmaster Live Events"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isSearchingTicketmaster ? 'animate-spin text-rose-400' : ''}`} />
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-400 pt-1">
-          <div className="flex items-center gap-2 shrink-0">
-            <span>Showing <b className="text-white">{filteredEvents.length}</b> events</span>
-            {searchQuery && (
-              <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-300 text-[11px]">
-                <span>"{searchQuery}"</span>
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="hover:text-white font-bold ml-0.5"
-                  title="Clear search"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-          </div>
+      <div className="results-bar">
+        <span><b>{filteredEvents.length}</b> events{searchQuery ? ' for “' + searchQuery + '”' : ''}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          {searchQuery && <button className="tool-button" onClick={() => setSearchQuery('')}>Clear search</button>}
+          <button className="tool-button" aria-expanded={showMap} onClick={() => setShowMap(!showMap)}>
+            <MapIcon size={16} /> {showMap ? 'Hide map' : 'Show map'}
+          </button>
+          {isTicketmasterConnected && onRefreshTicketmaster && <button className="tool-button" disabled={isSearchingTicketmaster}
+            onClick={() => onRefreshTicketmaster(searchQuery, currentApiFilters)}><RefreshCw size={15} /> Refresh</button>}
         </div>
       </div>
-
-      <EventMap events={filteredEvents} onSelectEvent={onOpenDetailModal} />
+      {showMap && <EventMap events={filteredEvents} onSelectEvent={onOpenDetailModal} />}
 
       {/* Events Grid */}
       {filteredEvents.length === 0 ? (
@@ -448,6 +427,7 @@ export const TicketAggregator: React.FC<TicketAggregatorProps> = ({
             onClick={() => {
               setSelectedCategory('All');
               setShowSavedOnly(false);
+              setForYou(false);
               setSelectedCity('All');
               setFromDate('');
               setToDate('');
@@ -460,7 +440,7 @@ export const TicketAggregator: React.FC<TicketAggregatorProps> = ({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="event-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredEvents.map((event) => {
             const minPrice = getMinPrice(event);
             const isInPlanner = itineraryEventIds.includes(event.id);
@@ -477,12 +457,12 @@ export const TicketAggregator: React.FC<TicketAggregatorProps> = ({
             return (
               <div
                 key={event.id}
-                className="group relative rounded-2xl bg-[#0f121d] border border-slate-800/80 hover:border-rose-500/50 hover:shadow-2xl hover:shadow-rose-950/30 transition-all flex flex-col overflow-hidden"
+                className="event-card group relative rounded-2xl bg-[#0f121d] border border-slate-800/80 hover:border-rose-500/50 hover:shadow-2xl hover:shadow-rose-950/30 transition-all flex flex-col overflow-hidden"
               >
                 {/* Banner Image */}
                 <div 
                   onClick={() => onOpenDetailModal(event)}
-                  className="relative h-48 overflow-hidden cursor-pointer"
+                  className="event-image relative h-48 overflow-hidden cursor-pointer"
                 >
                   <img
                     src={event.bannerUrl}
@@ -592,8 +572,8 @@ export const TicketAggregator: React.FC<TicketAggregatorProps> = ({
                     {/* Platform comparison price chips */}
                     <div className="pt-2">
                       <div className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold mb-1 flex items-center justify-between">
-                        <span>Aggregated Best Prices</span>
-                        <span className="text-emerald-400 font-normal">Fees incl.</span>
+                        <span>Listed prices</span>
+                        <span className="text-emerald-400 font-normal">Listed totals</span>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {platformPrices.map((item, idx) => (
@@ -644,7 +624,7 @@ export const TicketAggregator: React.FC<TicketAggregatorProps> = ({
                         className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 hover:brightness-110 active:scale-95 text-white text-xs font-bold shadow-md shadow-rose-500/20 transition-all"
                       >
                         <Ticket className="w-3.5 h-3.5" />
-                        <span>Compare & Buy</span>
+                        <span>View tickets</span>
                       </button>
                     </div>
                   </div>

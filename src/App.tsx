@@ -109,6 +109,9 @@ export function App() {
     readStoredArray<unknown>('afterglow_saved', []).filter((id): id is string => typeof id === 'string'),
   );
 
+  const [savedSnapshots, setSavedSnapshots] = useState<EventItem[]>(() =>
+    readStoredArray('afterglow_saved_events', []),
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilters, setActiveFilters] = useState<{ category?: string; from?: string; to?: string }>({});
   const [ticketModalEvent, setTicketModalEvent] = useState<EventItem | null>(null);
@@ -125,13 +128,13 @@ export function App() {
     const alertSet = new Set(priceAlertIds);
     const seen = new Set<string>();
     const combined: EventItem[] = [];
-    for (const ev of [...customEvents, ...liveEvents, ...INITIAL_EVENTS]) {
+    for (const ev of [...customEvents, ...liveEvents, ...INITIAL_EVENTS, ...savedSnapshots]) {
       if (seen.has(ev.id)) continue;
       seen.add(ev.id);
       combined.push({ ...ev, priceAlertActive: alertSet.has(ev.id) });
     }
     return combined;
-  }, [customEvents, liveEvents, priceAlertIds]);
+  }, [customEvents, liveEvents, priceAlertIds, savedSnapshots]);
 
   useEffect(() => {
     return () => {
@@ -198,6 +201,10 @@ export function App() {
   useEffect(() => {
     localStorage.setItem('afterglow_saved', JSON.stringify(savedEventIds));
   }, [savedEventIds]);
+
+  useEffect(() => {
+    try { localStorage.setItem('afterglow_saved_events', JSON.stringify(savedSnapshots)); } catch { /* Storage may be unavailable. */ }
+  }, [savedSnapshots]);
 
   const showToast = (msg: string) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -310,9 +317,12 @@ export function App() {
     const title = events.find((e) => e.id === eventId)?.title ?? 'Event';
     if (savedEventIds.includes(eventId)) {
       setSavedEventIds((prev) => prev.filter((id) => id !== eventId));
+      setSavedSnapshots(prev => prev.filter(event => event.id !== eventId));
       showToast(`Removed "${title}" from Saved`);
     } else {
       setSavedEventIds((prev) => [eventId, ...prev]);
+      const event = events.find(item => item.id === eventId);
+      if (event) setSavedSnapshots(prev => [event, ...prev.filter(item => item.id !== eventId)]);
       showToast(`Saved "${title}"`);
     }
   };
@@ -437,13 +447,13 @@ export function App() {
       <footer className="mt-auto border-t border-slate-800/80 bg-[#07090e] py-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
           <div className="flex items-center gap-2">
-            <span className="font-display font-bold text-slate-200">AfterGlow v1.0</span>
+            <span className="font-display font-bold text-slate-200">AfterGlow</span>
             <span>•</span>
-            <span>Multi-Exchange Ticket Aggregator & Nightlife Itinerary Planner</span>
+            <span>Live event discovery and group planning</span>
           </div>
 
           <div className="flex items-center gap-1.5 text-slate-400">
-            <span>Aggregating SeatGeek, Ticketmaster, DICE, StubHub, VividSeats & AXS</span>
+            <span>Discover · Plan · Share</span>
           </div>
         </div>
       </footer>
