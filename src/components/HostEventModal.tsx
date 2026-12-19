@@ -72,7 +72,7 @@ export const HostEventModal: React.FC<HostEventModalProps> = ({
     }
 
     // Validate time format (HH:MM AM/PM or HH:MM)
-    const timeMatch = /^\d{1,2}:\d{2}(AM|PM)?$/.exec(time);
+    const timeMatch = /^\d{1,2}:\d{2}\s*(AM|PM)?(?:\s*-\s*\d{1,2}:\d{2}\s*(AM|PM)?)?$/i.exec(time.trim());
     if (!timeMatch) return false;
 
     return true;
@@ -88,6 +88,9 @@ export const HostEventModal: React.FC<HostEventModalProps> = ({
     }
 
     if (!title.trim() || !venue.trim()) {
+      alert('Please enter a title and venue.');
+      return;
+    }
 
     const parsedGa = Number.parseFloat(gaPrice);
     const parsedVip = Number.parseFloat(vipPrice);

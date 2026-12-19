@@ -75,28 +75,6 @@ export const TicketModal: React.FC<TicketModalProps> = ({
         colors: ['#f43f5e', '#fb7185', '#f59e0b', '#38bdf8', '#ffffff'],
       });
 
-    const newPass: UserPass = {
-      id: createId('pass'),
-      eventId: event.id,
-      eventTitle: event.title,
-      venue: event.venue,
-      city: event.city,
-      date: event.formattedDate,
-      dateISO: event.date,
-      time: event.time,
-      doorsOpen: event.doorsOpen,
-      tier: selectedPlatformItem.tier.tierName,
-      platform: selectedPlatformItem.platform.platformName,
-      pricePaid: selectedPlatformItem.tier.totalPrice * quantity,
-      quantity: quantity,
-      qrCodeData: `AFTERGLOW-${event.id.toUpperCase()}-${Date.now().toString(36).toUpperCase()}`,
-      barcodeNumber: `8492049104${Math.floor(1000 + Math.random() * 9000)}`,
-      seatInfo: selectedPlatformItem.tier.tierName.includes('VIP') ? 'Section VIP • Row 1 • Lounge Pass' : 'General Admission • Floor Area',
-      gate: 'Gate B (North Entry)',
-      holderName: buyerName || 'Alex Hunter',
-      purchasedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-    };
-
       const newPass: UserPass = {
         id: createId('pass'),
         eventId: event.id,
