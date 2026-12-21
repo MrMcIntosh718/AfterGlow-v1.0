@@ -107,12 +107,13 @@ export function calculateEstimatedFees(
   } 
   // If no verified facility fee, skip it (many venues don't charge)
 
-  const totalFee = serviceFee + facilityFee;
+  let totalFee = serviceFee + facilityFee;
 
   // Apply minimum total fee to protect margins on low-priced tickets
   if (totalFee < config.minTotalFee) {
     const difference = config.minTotalFee - totalFee;
-    serviceFee += difference; // Add to service fee (more transparent than hidden fees)
+    serviceFee += difference; // Add to the service fee.
+    totalFee = serviceFee + facilityFee;
     breakdownReasons.push(`Minimum fee applied (${config.minTotalFee})`);
   }
 

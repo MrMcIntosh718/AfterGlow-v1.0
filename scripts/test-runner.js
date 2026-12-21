@@ -18,7 +18,7 @@ console.log('🚀 Running AfterGlow tests...\n');
 try {
   // Run TypeScript unit tests (ticketmasterMapping and eventUtils) using tsx with --import flag
   console.log('📝 Running unit tests...');
-  execSync(`node --import tsx/esm --test src/shared/ticketmasterMapping.test.ts src/shared/eventUtils.test.ts`, {
+  execSync(`node --import tsx/esm --test src/shared/ticketmasterMapping.test.ts src/shared/eventUtils.test.ts src/server/shared/eventFees.test.ts`, {
     stdio: 'inherit',
     cwd: projectRoot,
   });
@@ -34,8 +34,7 @@ try {
     });
     console.log('\n✅ Server tests completed successfully!\n');
   } catch (e) {
-    // Integration tests may require API keys - not a failure if they're just missing config
-    console.log('⚠️  Server integration tests skipped or failed (may need API keys configured)\n');
+    throw e;
   }
 
   console.log('🎉 All tests completed!');
